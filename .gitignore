@@ -1,0 +1,35 @@
+
+# Virtual environments
+.DSvenv/
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Allow the example environment template
+!.env.example
+
+# Data files
+data/raw/*
+data/processed/*
+data/historical/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/historical/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
