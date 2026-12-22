@@ -33,3 +33,6 @@ data/historical/*
 # OS
 .DS_Store
 Thumbs.db
+# Trained model files
+*.joblib
+*.pkl

@@ -1,52 +1,73 @@
 
 import requests
 import pandas as pd
+from pathlib import Path
 
-base_url = "https://hawanama-152782825429.asia-south1.run.app/api/v1/cities/lahore/historical"
+BASE_URL = (
+    "https://hawanama-152782825429.asia-south1.run.app"
+    "/api/v1/cities/lahore/historical"
+)
 
-def fetch_historical_data():
-
-    parameters = {
-        "hours": 4320
-    }
-
+def fetch_historical_data(hours=48):
     response = requests.get(
-        base_url,
-        params=parameters,
+        BASE_URL,
+        params={"hours": hours},
         timeout=30
     )
-
     response.raise_for_status()
     return response.json()
 
 
-if __name__ == "__main__":
+def process_air_quality(data):
+    readings = data.get("readings", [])
 
-    data = fetch_historical_data()
-    readings = data["readings"]
-
-    air_quality_records = []
+    records = []
 
     for reading in readings:
+        records.append({
+            "timestamp": reading["timestamp"],
+            "pm25": reading["avg_pm25"],
+            "aqi": reading["avg_aqi"],
+            "temperature": reading.get("avg_temp"),
+            "humidity": reading.get("avg_humidity")
+        })
 
-        timestamp = reading["timestamp"]
-        pm25 = reading["avg_pm25"]
-        aqi = reading["avg_aqi"]
-        temp = reading["avg_temp"]
-        humidity = reading["avg_humidity"]
+    df = pd.DataFrame(records)
 
-        air_quality = {
-            "timestamp": timestamp,
-            "pm25": pm25,
-            "aqi": aqi,
-            "temperature": temp,
-            "humidity": humidity
-        }
+    if df.empty:
+        raise ValueError("PAQI API returned no readings.")
 
-        air_quality_records.append(air_quality)
+    df["timestamp"] = pd.to_datetime(
+        df["timestamp"], utc=True
+    )
 
-    df = pd.DataFrame(air_quality_records)
+    df = (
+        df.sort_values("timestamp")
+        .drop_duplicates(subset="timestamp", keep="last")
+        .reset_index(drop=True)
+    )
 
-    print(df.head())
+    return df
 
-    df.to_csv("data/raw/paqi_lahore_historical.csv", index=False)
+
+def save_air_quality(df):
+    output_path = (
+        Path(__file__).resolve().parents[2]
+        / "data" / "raw" / "paqi_lahore_historical.csv"
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_path, index=False)
+
+    print(f"Saved {len(df)} readings to {output_path}")
+
+
+if __name__ == "__main__":
+    data = fetch_historical_data(hours=48)
+    df = process_air_quality(data)
+
+    print("Rows:", len(df))
+    print("Start:", df["timestamp"].min())
+    print("End:", df["timestamp"].max())
+
+    save_air_quality(df)

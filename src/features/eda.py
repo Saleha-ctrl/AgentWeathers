@@ -3,7 +3,8 @@ import matplotlib.pyplot as plt
 
 if __name__ == "__main__":
 
-    df = pd.read_csv("../../data/processed/train.csv")
+    df = pd.read_csv("data/processed/train.csv")
+    model_df = pd.read_csv("data/processed/model_df.csv")
 
     print("Dataset shape:", df.shape)
 
@@ -24,7 +25,7 @@ if __name__ == "__main__":
         ].to_string(index=False)
     )
 
-    paqi_df = pd.read_csv("../../data/raw/paqi_lahore_historical.csv")
+    paqi_df = pd.read_csv("data/raw/paqi_lahore_historical.csv")
 
     print("\nAQI readings above 300:")
     print(
