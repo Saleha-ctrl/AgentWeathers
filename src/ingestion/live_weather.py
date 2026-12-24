@@ -1,79 +1,36 @@
+"""Live Open-Meteo hourly data: recent past plus provider forecast (UTC)."""
+from __future__ import annotations
 
-import requests
+import logging
+
 import pandas as pd
 
+from src.config import LATITUDE, LONGITUDE
+from src.ingestion.http import get_json
+from src.ingestion.validation import OPEN_METEO_FIELD_MAP, clean_weather_frame, open_meteo_payload_to_frame
 
-base_url = "https://api.open-meteo.com/v1/forecast"
-
-latitude = 31.5204
-longitude = 74.3587
-
-
-def fetch_live_weather():
-
-    parameters = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "hourly": [
-            "temperature_2m",
-            "relative_humidity_2m",
-            "precipitation",
-            "precipitation_probability",
-            "uv_index",
-            "wind_speed_10m",
-            "wind_direction_10m"
-        ],
-        "past_days": 2,
-        "forecast_days": 2,
-        "timezone": "UTC"
-    }
-
-    response = requests.get(
-        base_url,
-        params=parameters,
-        timeout=30
-    )
-
-    response.raise_for_status()
-
-    return response.json()
+logger = logging.getLogger(__name__)
+BASE_URL = "https://api.open-meteo.com/v1/forecast"
 
 
-def process_live_weather(data):
+def fetch_live_weather(past_days: int = 2, forecast_days: int = 2) -> dict:
+    """Fetch raw JSON (past ``past_days`` + ``forecast_days`` of hourly data)."""
+    params = {"latitude": LATITUDE, "longitude": LONGITUDE,
+              "hourly": list(OPEN_METEO_FIELD_MAP), "past_days": past_days,
+              "forecast_days": forecast_days, "timezone": "UTC"}
+    return get_json(BASE_URL, params)
 
-    hourly = data["hourly"]
 
-    weather_records = []
-
-    for i in range(len(hourly["time"])):
-
-        weather = {
-            "timestamp": hourly["time"][i],
-            "temp": hourly["temperature_2m"][i],
-            "humidity": hourly["relative_humidity_2m"][i],
-            "precipitation": hourly["precipitation"][i],
-            "rain_probability": hourly["precipitation_probability"][i],
-            "uv_index": hourly["uv_index"][i],
-            "wind_speed": hourly["wind_speed_10m"][i],
-            "wind_direction": hourly["wind_direction_10m"][i]
-        }
-
-        weather_records.append(weather)
-
-    df = pd.DataFrame(weather_records)
-
-    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-
+def process_live_weather(payload: dict) -> pd.DataFrame:
+    """Validate and convert a live payload to a cleaned hourly frame."""
+    df = open_meteo_payload_to_frame(payload)
+    df, report = clean_weather_frame(df)
+    logger.info("Live weather: %d rows, missing=%s", report["rows"], report["missing"])
     return df
 
 
 if __name__ == "__main__":
-
-    data = fetch_live_weather()
-
-    df = process_live_weather(data)
-
-    print(df.tail(10))
-    print("\nData shape:", df.shape)
-    print("\nMissing values:")
-    print(df.isnull().sum())
+    from src.config import setup_logging
+    setup_logging()
+    frame = process_live_weather(fetch_live_weather())
+    print(frame.tail(10))

@@ -1,48 +1,42 @@
-import requests
-import pandas as pd
+"""Historical *forecast* values (rain probability, UV index) from Open-Meteo.
 
-base_url = "https://historical-forecast-api.open-meteo.com/v1/forecast"
+These are model-forecast values stored by the provider, not observations.
+"""
+from __future__ import annotations
 
-latitude = 31.5204
-longitude = 74.3587
+import argparse
+import logging
 
-def fetch_historical_forecast():
-    parameters = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "start_date": "2026-05-26",
-        "end_date": "2026-11-22",
-        "hourly": [
-            "precipitation_probability",
-            "uv_index"
-        ],
-        "timezone": "UTC"
-    }
+from src.config import HISTORICAL_END, HISTORICAL_START, LATITUDE, LONGITUDE, RAW_DIR, setup_logging
+from src.ingestion.http import get_json
+from src.ingestion.validation import clean_weather_frame, open_meteo_payload_to_frame
 
-    response = requests.get(base_url, params=parameters, timeout=30)
-    response.raise_for_status()
-    return response.json()
+logger = logging.getLogger(__name__)
+BASE_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
+
+
+def fetch_historical_forecast(start: str = HISTORICAL_START, end: str = HISTORICAL_END):
+    params = {"latitude": LATITUDE, "longitude": LONGITUDE, "start_date": start,
+              "end_date": end, "hourly": ["precipitation_probability", "uv_index"],
+              "timezone": "UTC"}
+    payload = get_json(BASE_URL, params)
+    df = open_meteo_payload_to_frame(payload)
+    df, _ = clean_weather_frame(df)
+    return df[["timestamp", "rain_probability", "uv_index"]]
+
+
+def main() -> None:
+    setup_logging()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--start", default=HISTORICAL_START)
+    ap.add_argument("--end", default=HISTORICAL_END)
+    args = ap.parse_args()
+    df = fetch_historical_forecast(args.start, args.end)
+    out = RAW_DIR / "historical_forecast_features.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    print(f"Saved {len(df)} rows to {out}\n{df.isna().sum()}")
 
 
 if __name__ == "__main__":
-    data = fetch_historical_forecast()
-    hourly = data["hourly"]
-
-    weather_records = []
-
-    for i in range(len(hourly["time"])):
-        weather = {
-            "timestamp": hourly["time"][i],
-            "rain_probability": hourly["precipitation_probability"][i],
-            "uv_index": hourly["uv_index"][i]
-        }
-
-        weather_records.append(weather)
-
-    df = pd.DataFrame(weather_records)
-
-    print(df.head())
-    print(df.shape)
-    print(df.isnull().sum())
-
-    df.to_csv("../../data/raw/historical_forecast_features.csv", index=False)
+    main()

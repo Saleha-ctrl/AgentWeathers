@@ -1,0 +1,16 @@
+{
+  "heat_warning_c": 40.0,
+  "heat_severe_c": 45.0,
+  "cold_warning_c": 3.0,
+  "rain_probability_warning_pct": 60.0,
+  "heavy_rain_hourly_mm": 7.5,
+  "heavy_rain_24h_total_mm": 25.0,
+  "wind_warning_kmh": 40.0,
+  "wind_severe_kmh": 60.0,
+  "uv_warning": 8.0,
+  "uv_severe": 11.0,
+  "aqi_unhealthy_sensitive": 101,
+  "aqi_unhealthy": 151,
+  "aqi_very_unhealthy": 201,
+  "aqi_hazardous": 301
+}

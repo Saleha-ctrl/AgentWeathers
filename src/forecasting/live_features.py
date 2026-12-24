@@ -1,81 +1,28 @@
+"""Live feature generation (same code path as inference)."""
+from __future__ import annotations
+
+import logging
+
 import pandas as pd
 
-from src.ingestion.live_data import fetch_live_data
-from src.features.preprocessing import create_features
+from src.config import LIVE_DIR, PROCESSED_DIR
+from src.forecasting.ml_forecast import build_inference_features, load_bundle, prepare_history
+
+logger = logging.getLogger(__name__)
 
 
-def create_live_features(live_df=None):
-
-    # Fetch fresh weather and air-quality data
-
-    if live_df.empty:
-        raise ValueError("No live data received.")
-
-    # Convert timestamps to UTC
-    live_df["timestamp"] = pd.to_datetime(
-        live_df["timestamp"],
-        utc=True
-    )
-
-    # Remove duplicate timestamps and sort chronologically
-    live_df = (
-        live_df.sort_values("timestamp")
-        .drop_duplicates(subset="timestamp", keep="last")
-        .reset_index(drop=True)
-    )
-
-    # Exclude future timestamps
-    current_time = pd.Timestamp.now(tz="UTC")
-    live_df = live_df[live_df["timestamp"] <= current_time].copy()
-
-    if live_df.empty:
-        raise ValueError("No current or historical observations available.")
-
-    # Verify hourly continuity
-    if not (
-        live_df["timestamp"].diff().dropna()
-        == pd.Timedelta(hours=1)
-    ).all():
-        raise ValueError(
-            "Live data contains missing or irregular hourly timestamps."
-        )
-
-    # Generate shared features
-    live_features_df = create_features(live_df)
-
-    # Select the latest row with complete features
-    live_features_df = live_features_df.dropna().copy()
-
-    if live_features_df.empty:
-        raise ValueError(
-            "Not enough complete live data to generate features."
-        )
-
-    latest_row = live_features_df.tail(1).copy()
-
-    # Remove columns that are not model input features
-    X_live = latest_row.drop(
-        columns=["timestamp", "hour", "wind_direction"]
-    )
-
-    # Save the latest live feature row
-    output_path = "data/processed/live_features.csv"
-
-    X_live.to_csv(output_path, index=False)
-
-    print("Live feature shape:", X_live.shape)
-    print("\nLatest feature timestamp:")
-    print(latest_row["timestamp"].iloc[0])
-
-    print("\nLive input features:")
-    print(X_live.to_string(index=False))
-
-    print("\nMissing values:")
-    print(X_live.isnull().sum())
-
-    return X_live
+def create_live_features(live_df: pd.DataFrame | None = None, bundle: dict | None = None, origin=None, now=None):
+    """Return the 1-row feature frame (exact training columns) for the latest origin."""
+    if live_df is None:
+        from src.ingestion.live_data import fetch_live_weather_data
+        live_df = fetch_live_weather_data()
+    bundle = bundle or load_bundle()
+    hist, origin_ts = prepare_history(live_df, origin=origin, now=now)
+    X = build_inference_features(hist, bundle["feature_columns"], origin_ts)
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    X.assign(origin=origin_ts).to_csv(PROCESSED_DIR / "live_features.csv", index=False)
+    return X
 
 
 if __name__ == "__main__":
-
-    X_live = create_live_features()
+    print("Latest weather feature row:", create_live_features().shape)

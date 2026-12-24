@@ -1,0 +1,44 @@
+{
+  "selected_models": {
+    "temp": "seasonal_naive_24h",
+    "precipitation": "ridge",
+    "rain_probability": "ridge",
+    "humidity": "random_forest",
+    "uv_index": "seasonal_naive_24h",
+    "wind_speed": "random_forest",
+    "wind_direction": "ridge"
+  },
+  "selection_reasons": {
+    "temp": "no learned model beat seasonal_naive_24h by >= 2% on validation mae (best learned ridge: 1.554 vs 1.287)",
+    "precipitation": "ridge beats best baseline (hourly_climatology) on validation rmse: 0.3829 vs 0.4072",
+    "rain_probability": "ridge beats best baseline (persistence) on validation mae: 8.986 vs 9.602",
+    "humidity": "random_forest beats best baseline (seasonal_naive_24h) on validation mae: 5.417 vs 6.364",
+    "uv_index": "no learned model beat seasonal_naive_24h by >= 2% on validation mae (best learned random_forest: 0.4676 vs 0.05356)",
+    "wind_speed": "random_forest beats best baseline (hourly_climatology) on validation mae: 2.026 vs 2.422",
+    "wind_direction": "ridge beats best baseline (seasonal_naive_24h) on validation circular_mae: 50.54 vs 57.81"
+  },
+  "ridge_alpha": {
+    "temp": 1.0,
+    "precipitation": 1000.0,
+    "rain_probability": 1.0,
+    "humidity": 1.0,
+    "uv_index": 100.0,
+    "wind_speed": 1000.0,
+    "wind_direction": 1000.0
+  },
+  "selection_metric": {
+    "temp": "mae",
+    "precipitation": "rmse",
+    "rain_probability": "mae",
+    "humidity": "mae",
+    "uv_index": "mae",
+    "wind_speed": "mae",
+    "wind_direction": "circular_mae"
+  },
+  "selection_margin": 0.02,
+  "feature_count": 56,
+  "training_rows": 2973,
+  "validation_rows": 637,
+  "test_rows": 638,
+  "note": "Selection uses validation data only; test data is reporting only."
+}

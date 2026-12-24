@@ -1,73 +1,68 @@
+"""Observed air quality for Lahore from the PAQI / Hawanama API.
 
-import requests
+These are ground-sensor *observations* (``avg_aqi``, ``avg_pm25``). They are
+never merged with weather data by timestamp unless timestamps truly overlap.
+"""
+from __future__ import annotations
+
+import logging
+
 import pandas as pd
-from pathlib import Path
 
-BASE_URL = (
-    "https://hawanama-152782825429.asia-south1.run.app"
-    "/api/v1/cities/lahore/historical"
-)
+from src.config import AQI_ARCHIVE_PATH, RAW_DIR, setup_logging
+from src.ingestion.http import get_json
+from src.ingestion.validation import DataValidationError, validate_aqi_frame
+from src.utils.timeseries import normalize_timestamps
 
-def fetch_historical_data(hours=48):
-    response = requests.get(
-        BASE_URL,
-        params={"hours": hours},
-        timeout=30
-    )
-    response.raise_for_status()
-    return response.json()
+logger = logging.getLogger(__name__)
+BASE_URL = "https://hawanama-152782825429.asia-south1.run.app/api/v1/cities/lahore/historical"
 
 
-def process_air_quality(data):
-    readings = data.get("readings", [])
+def fetch_historical_data(hours: int = 48) -> dict:
+    return get_json(BASE_URL, {"hours": hours})
 
+
+def process_air_quality(data: dict) -> pd.DataFrame:
+    """Convert a PAQI payload to a validated, UTC-normalised frame."""
+    readings = (data or {}).get("readings") or []
     records = []
-
-    for reading in readings:
-        records.append({
-            "timestamp": reading["timestamp"],
-            "pm25": reading["avg_pm25"],
-            "aqi": reading["avg_aqi"],
-            "temperature": reading.get("avg_temp"),
-            "humidity": reading.get("avg_humidity")
-        })
-
-    df = pd.DataFrame(records)
-
-    if df.empty:
-        raise ValueError("PAQI API returned no readings.")
-
-    df["timestamp"] = pd.to_datetime(
-        df["timestamp"], utc=True
-    )
-
-    df = (
-        df.sort_values("timestamp")
-        .drop_duplicates(subset="timestamp", keep="last")
-        .reset_index(drop=True)
-    )
-
-    return df
+    for r in readings:
+        if "timestamp" not in r:
+            continue
+        records.append({"timestamp": r["timestamp"], "pm25": r.get("avg_pm25"),
+                        "aqi": r.get("avg_aqi"), "temperature": r.get("avg_temp"),
+                        "humidity": r.get("avg_humidity")})
+    if not records:
+        raise DataValidationError("PAQI API returned no readings.")
+    df = normalize_timestamps(pd.DataFrame(records))
+    return validate_aqi_frame(df)
 
 
-def save_air_quality(df):
-    output_path = (
-        Path(__file__).resolve().parents[2]
-        / "data" / "raw" / "paqi_lahore_historical.csv"
-    )
+def save_air_quality(df: pd.DataFrame) -> None:
+    out = RAW_DIR / "paqi_lahore_historical.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    print(f"Saved {len(df)} readings to {out}")
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_path, index=False)
 
-    print(f"Saved {len(df)} readings to {output_path}")
+def archive_observations(df: pd.DataFrame, path=AQI_ARCHIVE_PATH) -> pd.DataFrame:
+    """Append observations to the persistent archive (de-duplicated by timestamp).
+
+    The archive is what will eventually make supervised AQI training possible.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        old = normalize_timestamps(pd.read_csv(path))
+        df = pd.concat([old, df], ignore_index=True)
+    merged = normalize_timestamps(df)
+    merged.to_csv(path, index=False)
+    logger.info("AQI archive now holds %d observations", len(merged))
+    return merged
 
 
 if __name__ == "__main__":
-    data = fetch_historical_data(hours=48)
-    df = process_air_quality(data)
-
-    print("Rows:", len(df))
-    print("Start:", df["timestamp"].min())
-    print("End:", df["timestamp"].max())
-
-    save_air_quality(df)
+    setup_logging()
+    frame = process_air_quality(fetch_historical_data(hours=48))
+    print(f"Rows: {len(frame)}  {frame.timestamp.min()} -> {frame.timestamp.max()}")
+    save_air_quality(frame)
+    archive_observations(frame)

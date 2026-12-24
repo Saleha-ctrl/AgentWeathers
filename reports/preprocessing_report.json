@@ -1,0 +1,45 @@
+{
+  "input_rows": 4344,
+  "missing_before": {
+    "temp": 0,
+    "humidity": 0,
+    "precipitation": 0,
+    "wind_speed": 0,
+    "wind_direction": 0,
+    "rain_probability": 0,
+    "uv_index": 0
+  },
+  "continuity_of_complete_rows": {
+    "rows": 4344,
+    "start": "2026-05-26T00:00:00+00:00",
+    "end": "2026-11-22T23:00:00+00:00",
+    "missing_hours": 0,
+    "gaps": [],
+    "is_continuous": true
+  },
+  "dataset_shape": [
+    4296,
+    250
+  ],
+  "n_features": 56,
+  "n_24h_targets": 8,
+  "n_horizon_targets": 192,
+  "splits": {
+    "train": {
+      "rows": 2973,
+      "start": "2026-05-27T00:00:00+00:00",
+      "end": "2026-09-27T20:00:00+00:00"
+    },
+    "validation": {
+      "rows": 637,
+      "start": "2026-09-28T21:00:00+00:00",
+      "end": "2026-10-25T09:00:00+00:00"
+    },
+    "test": {
+      "rows": 638,
+      "start": "2026-10-26T10:00:00+00:00",
+      "end": "2026-11-21T23:00:00+00:00"
+    }
+  },
+  "purge_gap_hours": 24
+}

@@ -1,38 +1,36 @@
-
 # Virtual environments
-.DSvenv/
 .venv/
 venv/
+.DSvenv/
 
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
-# Environment variables and secrets
+# Secrets
 .env
 .env.*
-
-# Allow the example environment template
 !.env.example
 
-# Data files
-data/raw/*
+# Generated data (small raw historical CSVs ARE tracked so the repo runs after cloning)
 data/processed/*
-data/historical/*
-!data/raw/.gitkeep
 !data/processed/.gitkeep
-!data/historical/.gitkeep
+data/live/*
+!data/live/.gitkeep
+# Accumulating data written by the scheduled workflow is force-added by the workflow itself
+data/aqi/*
+data/forecasts/*
 
-# Jupyter
+# The trained bundle (~11 MB) is tracked; regenerate with: python -m src.training.model_comparison
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Jupyter / IDE / OS
 .ipynb_checkpoints/
-
-# IDE
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
-# Trained model files
-*.joblib
-*.pkl
